@@ -14,6 +14,7 @@ from graph import IdentifyError, identify_bird, run_summary
 from photos import PhotoError, prepare_photo
 from storage import Birdbook, group_by_species
 from theme import STYLE
+from uploader import pasted_photo, remember_photo
 
 UPLOAD_KEYS = ("upload", "photo", "upload_error", "job")
 MANUAL = "직접 고르기"
@@ -94,6 +95,10 @@ def uploaded_bytes() -> bytes | None:
     return remember_upload(sent, st.session_state)
 
 
+def pasted_bytes() -> bytes | None:
+    return remember_photo(pasted_photo(), st.session_state)
+
+
 def picture(source: bytes | Path, inline: bool):
     """inline이면 사진을 화면 데이터에 담아요. 서버가 여러 개인 배포에서는 /media 주소가 깨져요."""
     if inline:
@@ -140,14 +145,14 @@ def register_form(book, birds, candidates):
             st.rerun()
 
 
-def new_record(book, birds, inline):
+def new_record(book, birds, hosted):
     st.caption("사진을 올리면 바로 Anthropic API로 전송해 판별해요. 촬영 위치 같은 사진 속 부가 정보는 지우고 보냅니다.")
-    handle_upload(uploaded_bytes(), st.session_state)
+    handle_upload(pasted_bytes() if hosted else uploaded_bytes(), st.session_state)
     if "upload_error" in st.session_state:
         st.error(st.session_state.upload_error)
     if "photo" not in st.session_state:
         return
-    st.image(picture(st.session_state.photo.jpeg, inline))
+    st.image(picture(st.session_state.photo.jpeg, hosted))
 
     job, jpeg = st.session_state.job, st.session_state.photo.jpeg
     # 새 사진은 바로 판별해요. 실패해도 저절로 다시 호출하지 않아요.
@@ -228,7 +233,7 @@ def species_book(book, inline):
                     columns[index % 3].image(picture(sighting.photo_path, inline), caption=sighting.seen_on.isoformat())
 
 
-def render(data_dir: Path, notice: str = "", inline_images: bool = False) -> None:
+def render(data_dir: Path, notice: str = "", hosted: bool = False) -> None:
     st.set_page_config(page_title="탐조도감", page_icon="🐦")
     st.html(STYLE)
     st.markdown("## :green[:material/raven:] 탐조도감")
@@ -249,11 +254,11 @@ def render(data_dir: Path, notice: str = "", inline_images: bool = False) -> Non
         [":material/home: 홈", ":material/menu_book: 도감", ":material/add_circle: 작성"])
     # 작성에서 등록한 기록이 홈과 도감에 바로 보이도록 st.rerun으로 다시 그려요.
     with new_tab:
-        new_record(book, birds, inline_images)
+        new_record(book, birds, hosted)
     with home_tab:
-        home(book, inline_images)
+        home(book, hosted)
     with book_tab:
-        species_book(book, inline_images)
+        species_book(book, hosted)
 
 
 if __name__ == "__main__":
