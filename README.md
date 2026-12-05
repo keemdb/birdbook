@@ -59,3 +59,5 @@ cp -n .env.example .env
 
 - [화면 안내와 구조, 배포](docs/guide.md)
 - [설계](docs/superpowers/specs/2026-12-05-birdbook-design.md) · [구현 계획](docs/superpowers/plans/2026-12-05-birdbook.md)
+
+배포 주소: https://birdbook-lime.vercel.app
