@@ -9,4 +9,5 @@ render(
     Path(tempfile.gettempdir()) / "birdbook",
     notice="공개 데모예요. 등록한 사진과 기록은 누구나 보고 지울 수 있고, 언제든 사라져요. "
            "개인정보가 담긴 사진은 올리지 마세요. 사진은 4MB 이하만 올려 주세요.",
+    inline_images=True,
 )

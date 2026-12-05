@@ -1,5 +1,6 @@
 """탐조도감 화면."""
 
+import base64
 import hashlib
 import threading
 from collections.abc import Callable, MutableMapping
@@ -93,6 +94,14 @@ def uploaded_bytes() -> bytes | None:
     return remember_upload(sent, st.session_state)
 
 
+def picture(source: bytes | Path, inline: bool):
+    """inline이면 사진을 화면 데이터에 담아요. 서버가 여러 개인 배포에서는 /media 주소가 깨져요."""
+    if inline:
+        data = source if isinstance(source, bytes) else source.read_bytes()
+        return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+    return source if isinstance(source, bytes) else str(source)
+
+
 def mark(listed: bool) -> str:
     return "목록에 있음" if listed else "확인 필요"
 
@@ -131,14 +140,14 @@ def register_form(book, birds, candidates):
             st.rerun()
 
 
-def new_record(book, birds):
+def new_record(book, birds, inline):
     st.caption("사진을 올리면 바로 Anthropic API로 전송해 판별해요. 촬영 위치 같은 사진 속 부가 정보는 지우고 보냅니다.")
     handle_upload(uploaded_bytes(), st.session_state)
     if "upload_error" in st.session_state:
         st.error(st.session_state.upload_error)
     if "photo" not in st.session_state:
         return
-    st.image(st.session_state.photo.jpeg)
+    st.image(picture(st.session_state.photo.jpeg, inline))
 
     job, jpeg = st.session_state.job, st.session_state.photo.jpeg
     # 새 사진은 바로 판별해요. 실패해도 저절로 다시 호출하지 않아요.
@@ -176,7 +185,7 @@ def new_record(book, birds):
     register_form(book, birds, result["candidates"])
 
 
-def home(book):
+def home(book, inline):
     """최근 기록을 게시글처럼 보여 줘요."""
     sightings = book.all()
     if not sightings:
@@ -192,7 +201,7 @@ def home(book):
             if sighting.memo:
                 st.text(sighting.memo)
             if sighting.photo_path.exists():
-                st.image(str(sighting.photo_path), width="stretch")
+                st.image(picture(sighting.photo_path, inline), width="stretch")
             badge, remove = st.columns([3, 1], vertical_alignment="center")
             badge.badge(mark(sighting.listed), color="green" if sighting.listed else "gray")
             if remove.button("삭제", key=f"delete-{sighting.id}", type="tertiary"):
@@ -200,7 +209,7 @@ def home(book):
                 st.rerun()
 
 
-def species_book(book):
+def species_book(book, inline):
     """만난 새를 종별로 모아 보여 줘요."""
     sightings = book.all()
     if not sightings:
@@ -216,10 +225,10 @@ def species_book(book):
             columns = st.columns(3)
             for index, sighting in enumerate(group):
                 if sighting.photo_path.exists():
-                    columns[index % 3].image(str(sighting.photo_path), caption=sighting.seen_on.isoformat())
+                    columns[index % 3].image(picture(sighting.photo_path, inline), caption=sighting.seen_on.isoformat())
 
 
-def render(data_dir: Path, notice: str = "") -> None:
+def render(data_dir: Path, notice: str = "", inline_images: bool = False) -> None:
     st.set_page_config(page_title="탐조도감", page_icon="🐦")
     st.html(STYLE)
     st.markdown("## :green[:material/raven:] 탐조도감")
@@ -240,11 +249,11 @@ def render(data_dir: Path, notice: str = "") -> None:
         [":material/home: 홈", ":material/menu_book: 도감", ":material/add_circle: 작성"])
     # 작성에서 등록한 기록이 홈과 도감에 바로 보이도록 st.rerun으로 다시 그려요.
     with new_tab:
-        new_record(book, birds)
+        new_record(book, birds, inline_images)
     with home_tab:
-        home(book)
+        home(book, inline_images)
     with book_tab:
-        species_book(book)
+        species_book(book, inline_images)
 
 
 if __name__ == "__main__":
